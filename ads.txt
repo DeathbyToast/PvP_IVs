@@ -3,7 +3,7 @@ playwire.com,1025030,DIRECT
 managerdomain=playwire.com
 ownerdomain=pvpivs.com
 
-# Playwire Ads.txt file v11.6
+# Playwire Ads.txt file v11.7
 contact=sales@playwire.com
 
 # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
@@ -41,6 +41,11 @@ appnexus.com, 7140, DIRECT, f5ab79cb980f11d1
 
 #Blis
 blis.com, 1223, DIRECT, 61453ae19a4b73f4
+
+#CGrid
+themediagrid.com, 5A8D1U, DIRECT, 9fac4a4a87c2a44f
+themediagrid.com, KA3Q45, DIRECT, 9fac4a4a87c2a44f
+themediagrid.com, 8XBK2T, DIRECT, 9fac4a4a87c2a44f
 
 #Conversant
 conversantmedia.com, 40510, DIRECT, 03113cd04947736d
@@ -83,11 +88,6 @@ contextweb.com, 562001, RESELLER, 89ff185a4c4e857c
 
 #Kulture
 dxkulture.com, 12005, DIRECT
-
-#MediaGrid
-themediagrid.com, 5A8D1U, DIRECT, 35d5010d7789b49d
-themediagrid.com, KA3Q45, DIRECT, 35d5010d7789b49d
-themediagrid.com, 8XBK2T, DIRECT, 9fac4a4a87c2a44f
 
 #Media.net
 media.net, 8CAA0510Q, DIRECT
@@ -161,6 +161,12 @@ triplelift.com, 13434, DIRECT, 6c33edb13117fd86
 triplelift.com, 13434-EB, DIRECT, 6c33edb13117fd86
 triplelift.com, 13598, DIRECT, 6c33edb13117fd86
 triplelift.com, 4703, DIRECT, 6c33edb13117fd86
+
+#TrustedStack
+trustedstack.com, TS7V6NUX5, DIRECT
+pubmatic.com, 164187, RESELLER, 5d62403b186f2ace
+rubiconproject.com, 26144, RESELLER, 0bfd66d529a55807
+media.net, 8CU67TH23, RESELLER
 
 #Wunderkind
 wunderkind.co, 7202, DIRECT
