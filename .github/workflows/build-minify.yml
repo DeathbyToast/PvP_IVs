@@ -85,6 +85,11 @@ jobs:
           else
             node tools/build-minify.js build --out dist-minified
           fi
+          # A push whose changed set is entirely srcOnly (workflow/config/test-only)
+          # builds nothing, leaving no dist-minified for verify to check. Ensure the
+          # output dir exists so verify's changed-mode logic still runs (it only
+          # asserts the rest of the tree is intact in the mirror).
+          mkdir -p dist-minified
 
       - name: Fetch the gh-pages mirror
         run: |
