@@ -1,0 +1,46 @@
+# E2E Tests - runs the Playwright byte-golden suite (tests/e2e) on every push
+# and pull request.
+#
+# What it proves: index.html renders exactly the owner-verified tables. The
+# suite serves THIS commit's code locally (never the live site), fires real page
+# URLs at it, and byte-diffs the rendered output against goldens - so a red
+# run means this commit broke the page, the engine, or the data. No secrets
+# are needed; the only outbound network use is the awesomplete CDN (allowed
+# through, exactly as on the live site).
+name: E2E Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  e2e:
+    name: Playwright E2E (chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22 (npm cache keyed to package-lock.json)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers (chromium only)
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E suite
+        run: npm test
+
+      # On failure, keep trace + screenshot evidence for review.
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore

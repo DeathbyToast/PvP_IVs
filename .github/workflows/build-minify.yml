@@ -1,0 +1,132 @@
+# Minify + Auto-Deploy — the owner edits not-minified (human-readable source);
+# this pipeline owns the minified gh-pages bytes.
+#
+# Push mode (every push to not-minified):
+#   1. E2E gate (Playwright byte-goldens) — a red suite blocks the deploy.
+#   2. Compute the changed file set (github.event.before..after).
+#   3. Build ONLY the changed files (tools/build-minify.js --only). Toptal API
+#      spend is therefore limited to changed HTML/CSS pages (0 for data-only
+#      changes); JS recipes run locally.
+#   4. Verify (--changed): changed files are the deploy set (built, not
+#      byte-compared); every other expected file must still be present in the
+#      mirror; mirror surprises fail closed.
+#   5. Deploy: copy the changed built files into a gh-pages worktree, commit,
+#      push. If nothing differs from the mirror, no deploy commit is made.
+#      Any build/verify failure stops the deploy and uploads evidence.
+#
+# Dispatch mode (workflow_dispatch; dormant until this file lands on the
+# default branch — GitHub only registers dispatch workflows there):
+#   Full-tree build + strict byte-compare gate vs gh-pages (provenance proof,
+#   14 Toptal requests). No deploy.
+#
+# The build never deploys from dispatch mode; push mode never byte-compares
+# the changed files (the mirror holds their PRE-change bytes by definition).
+name: Build Minify + Auto-Deploy
+
+on:
+  push:
+    branches: [not-minified]
+  workflow_dispatch:
+    inputs:
+      gate:
+        description: 'Gate scope: E2E suite + full byte-compare gate, or build gate only'
+        type: choice
+        options:
+          - tests+build
+          - build-only
+        default: tests+build
+
+permissions:
+  contents: write
+
+jobs:
+  build-minify:
+    name: Minify changed files + deploy gh-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@v4
+        with:
+          # Full history: the changed-set diff needs the previous tip, and the
+          # mirror ref is fetched explicitly below.
+          fetch-depth: 0
+
+      - name: Set up Node 22 (npm cache keyed to package-lock.json)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (terser pins + Playwright)
+        run: npm ci
+
+      - name: E2E suite gate (push, or dispatch tests+build)
+        if: github.event_name == 'push' || inputs.gate != 'build-only'
+        run: |
+          npx playwright install --with-deps chromium
+          npm test
+
+      - name: Compute changed set
+        id: changed
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            git diff --name-only "${{ github.event.before }}" "${{ github.event.after }}" > changed.txt || true
+          else
+            : > changed.txt
+          fi
+          echo "csv=$(paste -sd, changed.txt)" >> "$GITHUB_OUTPUT"
+          sed 's/^/  changed: /' changed.txt || true
+
+      - name: Build (changed-only on push, full on dispatch)
+        run: |
+          if [ -s changed.txt ]; then
+            node tools/build-minify.js build --out dist-minified --only "$(paste -sd, changed.txt)"
+          else
+            node tools/build-minify.js build --out dist-minified
+          fi
+
+      - name: Fetch the gh-pages mirror
+        run: |
+          git fetch origin gh-pages:refs/remotes/origin/gh-pages
+          git worktree add --detach mirror-gh-pages refs/remotes/origin/gh-pages
+
+      - name: Verify (changed set = deploy set, rest must be intact)
+        run: |
+          node tools/build-minify.js verify --built dist-minified --mirror mirror-gh-pages --changed "$(paste -sd, changed.txt)" --report build-minify-diff-report.txt
+
+      - name: Deploy changed built files to gh-pages
+        if: github.event_name == 'push'
+        run: |
+          cd mirror-gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            if [ -f "../dist-minified/$f" ]; then
+              mkdir -p "$(dirname "$f")"
+              cp "../dist-minified/$f" "$f"
+            elif [ -e "$f" ]; then
+              # changed but deleted from source and not built: remove from mirror
+              git rm -q -- "$f"
+            fi
+            # not in dist and not in mirror => srcOnly/unclassified: nothing to do
+          done < ../changed.txt
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no deployable diff (built tree == mirror); skipping deploy commit"
+          else
+            git commit -q -m "chore: auto-minify deploy ${{ github.sha }}"
+            git push origin HEAD:gh-pages
+          fi
+
+      - name: Upload minified tree + diff report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-minify-failure-evidence
+          path: |
+            dist-minified/
+            build-minify-diff-report.txt
+            changed.txt
+          if-no-files-found: ignore

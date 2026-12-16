@@ -1,0 +1,18 @@
+{
+  "name": "pvp-ivs-e2e-tests",
+  "version": "1.0.0",
+  "description": "E2E regression suite for PvPIVs.com - fires URLs at pages and byte-diffs the rendered HTML against owner-verified goldens",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "select": "node tests/tools/select-coverage.mjs",
+    "capture-goldens": "node tests/tools/capture-goldens.mjs",
+    "live-verify-goldens": "node tests/tools/live-verify-goldens.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "terser": "5.31.2",
+    "terser5514": "npm:terser@5.51.4"
+  }
+}

@@ -170,9 +170,9 @@ var pokeListObj = {
     "Seadra": "117,187,156,146,Horsea,Kingdra",
     "Goldeen": "118b,123,110,128,Seaking",
     "Seaking": "119,175,147,190,Goldeen",
-    "Staryu": "120b,137,112,102,Starmie,Mega_Starmie_SPECULATIVE",
-    "Starmie": "121&!mega,210,184,155,Staryu,Mega_Starmie_SPECULATIVE",
-    "Mega_Starmie_SPECULATIVE": "121&mega,303,229,155,Staryu,Starmie",
+    "Staryu": "120b,137,112,102,Starmie,Mega_Starmie",
+    "Starmie": "121&!mega,210,184,155,Staryu,Mega_Starmie",
+    "Mega_Starmie": "121&mega,276,229,155,Staryu,Starmie",
     "Mr_Mime": "122b&fairy,192,205,120,Mime_Jr",
     "Mr_Mime_Galarian": "122b&ice,183,169,137,Mr_Rime",
     "Scyther": "123b,218,170,172,Scizor,Mega_Scizor,Kleavor",
@@ -210,10 +210,10 @@ var pokeListObj = {
     "Dragonair": "148,163,135,156,Dratini,Dragonite,Mega_Dragonite",
     "Dragonite": "149&!mega,263,198,209,Dratini,Dragonair,Mega_Dragonite",
     "Mega_Dragonite": "149&mega,299,255,209,Dratini,Dragonair,Dragonite",
-    "Mewtwo": "150b&!mega&!costume,300,182,214,Mega_Mewtwo_X_SPECULATIVE,Mega_Mewtwo_Y_SPECULATIVE",
+    "Mewtwo": "150b&!mega&!costume,300,182,214,Mega_Mewtwo_X,Mega_Mewtwo_Y",
     "Mewtwo_Armored": "150b&!mega&costume,182,278,214",
-    "Mega_Mewtwo_X_SPECULATIVE": "150&mega&fighting,412,222,235,Mewtwo,Mega_Mewtwo_Y_SPECULATIVE",
-    "Mega_Mewtwo_Y_SPECULATIVE": "150&mega&!fighting,426,229,235,Mewtwo,Mega_Mewtwo_X_SPECULATIVE",
+    "Mega_Mewtwo_X": "150&mega&fighting,399,215,228,Mewtwo,Mega_Mewtwo_Y",
+    "Mega_Mewtwo_Y": "150&mega&!fighting,413,223,228,Mewtwo,Mega_Mewtwo_X",
     "Mew": "151b,210,210,225",
     "Chikorita": "152b,92,122,128,Bayleef,Meganium,Mega_Meganium",
     "Bayleef": "153,122,155,155,Chikorita,Meganium,Mega_Meganium",
@@ -1238,3 +1238,4 @@ var pokeListObj = {
     "Terapagos_Stellar_SPECULATIVE": "1024,236,204,300,Terapagos_Terastal_SPECULATIVE,Terapagos_Normal_SPECULATIVE",
     "Pecharunt_SPECULATIVE": "1025,181,273,204"
 };
+
