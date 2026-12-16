@@ -1,5 +1,6 @@
-# E2E Tests - runs the Playwright byte-golden suite (tests/e2e) on every push
-# and pull request.
+# E2E Tests - runs the Playwright byte-golden suite (tests/e2e) on pull requests.
+# Push deploys gate on this same suite inside build-minify.yml, so a separate
+# push run here would be redundant.
 #
 # What it proves: index.html renders exactly the owner-verified tables. The
 # suite serves THIS commit's code locally (never the live site), fires real page
@@ -10,7 +11,6 @@
 name: E2E Tests
 
 on:
-  push:
   pull_request:
 
 jobs:
