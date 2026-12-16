@@ -1,0 +1,32 @@
+{
+  "_readme": "Owner-editable knobs for the traffic-coverage suite. Edit depthFloorUsers (or the other numbers) and re-run `npm run select` to re-cut tests/data/selected-urls.tsv, then `npm run capture-goldens` to render any new cases.",
+  "_provenance": "analyticsFile is a gitignored local input slot: drop a GA4 export there to re-run selection; it is never committed - traffic measurements stay out of the repo.",
+  "analyticsFile": "analytics/ga4-export.csv",
+  "depthFloorUsers": 1000,
+  "alwaysInclude": ["/", "/calculator.html"],
+  "littleLeagueCp": "500",
+  "littleLeagueIncludeAll": true,
+  "masterCp": "ML",
+  "masterTopN": 10,
+  "masterUniqueAdditionsCap": 15,
+  "defaultLimitR": 10,
+  "tuning": {
+    "_comment": "Owner tuning (2026-12-15): IVs 48-value coverage + r diversity. Applied after rule 7 by tests/tools/select-coverage.mjs; reproducible via npm run select. preferredIvs = values from the Totodile multi-IV string (2_13_6 / 7_10_2 / 6_6_8) that are otherwise uncovered.",
+    "namedIvs": {
+      "Tinkaton|great": "2_7_11",
+      "Melmetal|great": "1_15_15",
+      "Altaria|great": "6_15_15",
+      "Empoleon|great": "5_15_15",
+      "Thievul|great": "3_15_15",
+      "Blastoise|great": "4_15_15"
+    },
+    "blankPerLeague": 3,
+    "removeR": ["/?mon=Cramorant&r=10&cp=1500"],
+    "rCoverage": 25,
+    "preferredIvs": { "atk": ["7"], "def": ["13", "10"], "hp": ["8", "6"] }
+  },
+  "coveredByExistingSpecs": {
+    "/?mon=Pidgeot&r=10&cp=2500&f=0&min=1&max=51&set=000000&fel=1500&mA=140.3&mD=130.1&mHP=164": "index-pidgeot-ultra-r10-cp2500-customstats.html",
+    "/?mon=Totodile&r=20&cp=1500&f=0&min=1&max=50&set=111110&fel=1500&mA=98.3&mD=85.916664261&mHP=115&IVs=2_13_6-7_10_2-6_6_8": "index-totodile-great-r20-cp1500-ivrows.html"
+  }
+}

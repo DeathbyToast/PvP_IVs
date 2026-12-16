@@ -1,0 +1,12 @@
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+
+# local GA4 export slot - never commit traffic data
+tests/data/analytics/
+
+# build-minify gate artifacts (CI workspace + local runs — never committed)
+dist-minified/
+mirror-gh-pages/
+build-minify-diff-report.txt

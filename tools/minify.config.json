@@ -1,0 +1,211 @@
+{
+  "$comment": [
+    "SOURCE OF TRUTH for the minify build (tools/build-minify.js).",
+    "Every file in the tracked source tree must land in exactly one bucket:",
+    "files.* (built, compared) or excluded.* (not built, not compared). The",
+    "build FAILS LOUDLY on any unclassified file, so adding a file to the",
+    "repo without classifying it here cannot slip through silently.",
+    "",
+    "files.passthrough = copied byte-for-byte (no transformation). 24 of them",
+    "are blob-identical to the mirror today (media, CNAME, buildTypeTable.js,",
+    "typeChartStyling.css, typeColors.css, sitemapIndex.xml, sitemapRanks.xml);",
+    "the other 3 (README.md, includes/sitemapStrings1.xml,",
+    "includes/sitemapStrings2.xml) carry known drift - see knownDrift.",
+    "",
+    "Recipes were derived forensically (2026-12-13/14 investigation) against",
+    "the gh-pages mirror below and are re-verified by the byte-compare gate on",
+    "every run. If an external tool (Toptal) drifts, the gate fails loudly with",
+    "per-file diffs - that is the point of the gate."
+  ],
+
+  "provenance": {
+    "$comment": "What this config was derived against. The gate re-proves it every run; these are references, not assumptions.",
+    "source": {
+      "repo": "this repo",
+      "branch": "not-minified",
+      "commit": "8e580166c8a4bbe1995a55a673d930265ef0321b",
+      "note": "Site files on build/minify-action are blob-identical to not-minified (verified 2026-12-14, 0 mismatches of 47 site files)."
+    },
+    "mirror": {
+      "repo": "this repo (the build compares against this branch only; it never deploys or pushes)",
+      "branch": "gh-pages",
+      "commit": "6ab316a8ee0f1fb85b0000287b93fac632315353"
+    }
+  },
+
+  "recipes": {
+    "htmlPage": {
+      "$comment": "13 HTML pages. Recipe proven byte-exact: pre-minify inline scripts with the pinned inline-JS engine, POST to the Toptal HTML Minifier API, strip ONE trailing newline. Toptal's inline pass is idempotent on the pinned engine's output (proven on index.html: 63,108B byte-exact). Premake skips external scripts (src=), typed scripts (type= — about.html's application/ld+json is data, kept verbatim by the deployed build), empty bodies, and bodies the pinned engine cannot parse (indexTest.html's 148KB app script assigns to a call result at line 727 — spec grammar allows it, acorn/terser reject it at parse time; the deployed build keeps such scripts raw and so does this one — logged loudly, gate-proven). All real inline JS on this site is in bare <script> tags.",
+      "inlineJs": {
+        "$comment": "terser 5.31.2 EXACT. The GTM bootstrap snippet is the pin: 5.31.2 keeps a now-unused 5th function param (295B); 5.37+/5.51+ drop it (293B). wrap_func_args defaults true pre-5.43, so no option needed on 5.31.2. passes 4=5=10 converge; unsafe/safari10 strictly worse. Do NOT bump without re-running the byte-compare gate.",
+        "engine": "terser",
+        "version": "5.31.2",
+        "options": {
+          "compress": { "passes": 4 },
+          "mangle": true,
+          "format": { "comments": false }
+        },
+        "stripOneTrailingSemicolon": true
+      },
+      "htmlMinifier": {
+        "$comment": "Toptal's server-side engine is the reproduction path for the HTML layer; no local npm package reproduces it today (html-minifier 3.5.2 keeps uppercase doctype; html-minifier-terser 7.2.0 collapses the inter-tag space the dep keeps). The engine is undisclosed and HAS drifted before - the byte-compare gate is load-bearing. Public API: <=30 req/min (requests are spaced requestSpacingMs apart), 5MB input cap (largest page ~176KB), runner network required.",
+        "endpoint": "https://www.toptal.com/developers/html-minifier/api/raw",
+        "formField": "input",
+        "stripOneTrailingNewline": true,
+        "requestSpacingMs": 2500,
+        "maxAttempts": 3,
+        "retryDelayMs": 5000
+      }
+    },
+    "r4Whitespace": {
+      "$comment": "Whitespace-only stripper (NOT a compression engine; comments are KEPT). Byte-exact spec, 0 residual on all 3 files. Step order matters; proven via the forensics R4 sweep.",
+      "punctSet": "={}",
+      "steps": [
+        "1. drop whitespace AFTER any char in punctSet",
+        "2. drop whitespace BEFORE any char in punctSet",
+        "3. strip runs of [\\n\\t\\r]+ entirely",
+        "4. collapse runs of 2+ spaces to a single space"
+      ]
+    },
+    "defaultCompress": {
+      "$comment": "Default-compression engine family: terser 5.51.4 default / terser 4.8.2 / uglify-js 3.19.3 / uglify-js 3.17.4 ALL byte-match each other on these files; the owner's exact historical pick is unidentifiable from content. We pin terser 5.51.4 (alias terser5514) and let the gate verify. NOTE: terser 5.31.2 with DEFAULT options does NOT match (997B vs 995B on darkLightThemes.js) - the inline-recipe engine must not be reused here.",
+      "engine": "terser5514",
+      "version": "5.51.4",
+      "options": {
+        "compress": true,
+        "mangle": true,
+        "format": { "comments": false }
+      },
+      "appendTrailingNewline": false
+    },
+    "defaultCompressTrailingNewline": {
+      "$comment": "Same engine as defaultCompress, but the deployed pokeListObj.js is engine output + ONE trailing newline (58,412B = 58,411B + \\n).",
+      "engine": "terser5514",
+      "version": "5.51.4",
+      "options": {
+        "compress": true,
+        "mangle": true,
+        "format": { "comments": false }
+      },
+      "appendTrailingNewline": true
+    },
+    "toptalCss": {
+      "$comment": "includes/style.css (7,962B src -> 5,370B dep). POST the raw CSS source to the Toptal CSS Minifier API (form field 'input'), then strip ONE trailing newline like the HTML recipe (proven 'exact' 2026-12-14 follow-up: API output and dep both end '...rotate(-135deg)}' with no newline — the strip is a no-op today and a guard if the API ever appends one). Toptal's engine MERGES/REORDERS top-level rules: dep begins with a '.dark,.light{...}' rule that exists nowhere verbatim in src — no local npm tool reproduces that (clean-css 3/4/5 + csso ruled out structurally: they all preserve source order). Same undisclosed-engine drift risk + gate as the HTML minifier. Exactly 1 request per build.",
+      "endpoint": "https://www.toptal.com/developers/cssminifier/api/raw",
+      "formField": "input",
+      "stripOneTrailingNewline": true,
+      "maxAttempts": 3,
+      "retryDelayMs": 5000
+    }
+  },
+
+  "files": {
+    "$comment": "Treatments. Every path here is built from source and byte-compared against the mirror, unless it also appears in knownDrift below.",
+
+    "htmlPage": [
+      "404.html",
+      "about.html",
+      "calculator.html",
+      "contact.html",
+      "contribute.html",
+      "cookies.html",
+      "index.html",
+      "indexTest.html",
+      "leagueRanks.html",
+      "privacy.html",
+      "searchStr.html",
+      "typeLookup.html",
+      "typeQuiz.html"
+    ],
+
+    "r4Whitespace": [
+      "includes/calculate.js",
+      "includes/collapsible.js",
+      "includes/footer.js"
+    ],
+
+    "defaultCompress": [
+      "includes/darkLightThemes.js"
+    ],
+
+    "defaultCompressTrailingNewline": [
+      "includes/pokeListObj.js"
+    ],
+
+    "toptalCss": [
+      "includes/style.css"
+    ],
+
+    "passthrough": [
+      "CNAME",
+      "README.md",
+      "includes/PatreonTeaser.png",
+      "includes/Rhy1.jpg",
+      "includes/Rhy2.jpg",
+      "includes/SearchString.mp4",
+      "includes/TrashString.mp4",
+      "includes/buildTypeTable.js",
+      "includes/comboStr.jpg",
+      "includes/croppedAnnotatedSearchString.gif",
+      "includes/croppedAnnotatedTrashString.gif",
+      "includes/dark_mode_icon_white-fill.png",
+      "includes/exRhyStr.jpg",
+      "includes/favicon.png",
+      "includes/iOSerror.jpg",
+      "includes/icon-purified-cyan.png",
+      "includes/icon-shadow-purple.png",
+      "includes/moon.svg",
+      "includes/shinyEevee.jpg",
+      "includes/sitemapIndex.xml",
+      "includes/sitemapRanks.xml",
+      "includes/sitemapStrings1.xml",
+      "includes/sitemapStrings2.xml",
+      "includes/sun.svg",
+      "includes/textReplSetup.jpg",
+      "includes/typeChartStyling.css",
+      "includes/typeColors.css"
+    ]
+  },
+
+  "knownDrift": {
+    "$comment": "Files that are BUILT and COMPARED but only WARN on mismatch - never fail the gate. These are stale-mirror or generated-data artifacts, not build-recipe failures. Evidence below; full diffs in the build-minify REPORT. If one of these starts differing for a NEW reason, the warn diff will show it - that is a signal to investigate, not to silence.",
+    "indexTest.html": "Deploy mirror is AHEAD of source: mirror has '© 2025' where src (and any build from it) has '© 2024' - one line, same byte length. The owner's 2025 copyright bump (dep 8273d0d era) reached the deploy but was never back-propagated to not-minified. NOTE: the forensics report states this file's direction backwards; verified against both copies 2026-12-14 (dep=2025, src=2024).",
+    "README.md": "Deploy mirror stale since 2020-07-16; src updated 2022-12-01. Build passes src README through; the drift is the mirror's, not the build's.",
+    "includes/sitemapStrings1.xml": "Generated data file, not reproducible by any minifier recipe: dep root <urlset> carries xmlns:xhtml=\"http://www.w3.org/1999/xhtml\" which src lacks, and bodies differ (~18KB across 22MB - different generation runs). Pass-through; gate warns.",
+    "includes/sitemapStrings2.xml": "Same story as sitemapStrings1.xml (~14KB across 17MB). Pass-through; gate warns."
+  },
+
+  "excluded": {
+    "$comment": "Files NOT built and NOT compared. Two kinds. verify still asserts the mirror holds no OTHER surprises: any mirror file outside deployOnly fails the run as 'unexpected mirror file'.",
+
+    "deployOnly": {
+      "$comment": "In the gh-pages mirror but NOT in source - no counterpart to build from. A real deploy would copy these from the mirror (or the owner adds them to source); the build output omits them and verify lists them as expected mirror-only.",
+      "files": [
+        ".github/CODEOWNERS",
+        "CMPtesting.html",
+        "PvPIVs.code-workspace",
+        "ads.txt"
+      ]
+    },
+
+    "srcOnly": {
+      "$comment": "In source but NOT deployed - repo/suite infrastructure or owner-side experiments. Never written to the build output. directoryPrefixes keeps the config from going stale as the E2E suite grows (new tests/** specs are never deployed).",
+      "files": [
+        ".gitignore",
+        ".github/FUNDING.yml",
+        ".github/workflows/build-minify.yml",
+        ".github/workflows/diff_and_update.yml",
+        ".github/workflows/test.yml",
+        "calculateOptimized.js",
+        "includes/calculateOptimized.js",
+        "package.json",
+        "package-lock.json",
+        "playwright.config.js"
+      ],
+      "directoryPrefixes": [
+        "tests/",
+        "tools/"
+      ]
+    }
+  }
+}

@@ -1,0 +1,151 @@
+// Break-detection coverage for the URL/setting-gated output functions on
+// index.html. Every output below lands OUTSIDE the #outTable bytes the
+// goldens compare (timing div, export textarea, dedicated tables, feedback
+// box, console, dataLayer), so no golden can see a break here - each
+// function needs its own behavioral test.
+// Known quirks documented in comments, deliberately NOT locked as behavior:
+//   - the checkURI timing line reads "NaNms" (T0 captured before
+//     perfTiming is set from the URL)
+//   - updateSitemap is unreachable via URL and discards its searchStr links
+// Probes: 2026-12-14.
+
+const { test, expect } = require('@playwright/test');
+const { loadLocal } = require('../fixtures/siteHarness');
+
+test('index.html t=1 fills the timing outputs div (stopTiming)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&t=1');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // With perfTiming on, each timed function calls stopTiming(T0, name),
+  // appending "<name>: Execution took Xms" lines to #timing_outputs.
+  // (Quirk, not locked: the checkURI line reads "NaNms" because checkURI
+  // captures T0 before it sets perfTiming from the URL - assert the label
+  // only, never the number.)
+  const timing = page.locator('#timing_outputs');
+  await expect(timing).toContainText('checkURI: Execution took');
+  await expect(timing).toContainText('main: Execution took');
+  await expect(timing).toContainText('displayPvPokeEvoGroup: Execution took');
+});
+
+test('index.html cge setting exports the PvPoke custom-group row (displayPvPokeEvoGroup)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Totodile&cp=1500&set=00100000&IVs=15_10_5');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // set bit 5 reveals #CustomGroupExport; with a user IV row the value is
+  // the mon + level + IVs CSV row PvPoke custom groups expect.
+  const cge = page.locator('#CustomGroupExport');
+  await expect(cge).toBeVisible();
+  await expect(cge).toHaveValue('Totodile,,,,51,15,10,5');
+
+  // Failure branch: same URL without IVs -> failure message, no CSV row.
+  await loadLocal(page, '/?mon=Totodile&cp=1500&set=00100000');
+  await expect(page.locator('#outTable')).toBeVisible();
+  await expect(page.locator('#CustomGroupExport')).toHaveValue(
+    'No valid IVs input, failed to output PvPoke Custom Group');
+});
+
+test('index.html p=1 renders the efficient-IVs variant (checkEfficientIVs)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&p=1');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // p=1 flips on the efficient-IVs render. Rank 1 is the low-attack
+  // 0/14/11 set that powers up furthest under the 1500 CP cap, and the
+  // table HTML differs from the default no-p render (an always-on
+  // checkEfficientIVs break would fail the differs assertion).
+  const cells = await page.locator('#outTable tr').nth(1).locator('td').allInnerTexts();
+  expect(cells.slice(0, 7)).toEqual(['1', '21', '1498', '0', '14', '11', '100.000%']);
+
+  const withP = await page.locator('#outTable').evaluate((el) => el.outerHTML);
+  await loadLocal(page, '/?mon=Venusaur&cp=1500');
+  await expect(page.locator('#outTable')).toBeVisible();
+  const noP = await page.locator('#outTable').evaluate((el) => el.outerHTML);
+  expect(withP).not.toEqual(noP);
+});
+
+test('index.html dust setting adds the Stardust column (stardust)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&set=00000100');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // set bit 1 adds a "Dust" column: plain numbers up to 1000, else the
+  // one-decimal "K" form (rank-1 row reads "50K", probed 2026-12-14).
+  await expect(page.locator('#outTable th', { hasText: 'Dust' })).toHaveCount(1);
+  await expect(page.locator('#outTable tr').nth(1).locator('td').nth(7)).toHaveText(/^\d+(\.\d+)?K?$/);
+});
+
+test('index.html trades setting renders the trade-improvement table (tradePcnts)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Totodile&cp=1500&set=00001000&IVs=15_10_5');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // set bit 3 + a user IV row renders #tradeTable (outside #outTable):
+  // friendship tiers with their improvement chances.
+  const trades = page.locator('#tradeTable');
+  await expect(trades).toHaveCount(1);
+  await expect(trades).toContainText('Chance to Improve');
+  await expect(trades).toContainText('None (IV');
+  await expect(trades).toContainText('Lucky (IV');
+});
+
+test('index.html Tyrogue 15/10/5 family table keeps only the attack evo (validTyroEvo)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Tyrogue&cp=1500&set=00010000&IVs=15_10_5');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // Attack-highest IVs (15/10/5): validTyroEvo excludes the stamina- and
+  // defense-shaped evolutions, leaving Hitmonlee alone in #familyTable.
+  const family = page.locator('#familyTable');
+  await expect(family).toContainText('Hitmonlee');
+  await expect(family).not.toContainText('Hitmonchan');
+  await expect(family).not.toContainText('Hitmontop');
+});
+
+test('index.html ?test runs the built-in unit tests to completion (unitTests)', async ({ page }) => {
+  // unitTests fires on body onload for the ?test URL and reports through
+  // the console only, so the listener must attach before navigating.
+  const seen = [];
+  page.on('console', (msg) => seen.push(msg.text()));
+
+  await loadLocal(page, '/?test');
+
+  // The run ends with the emptied-pokeListObj case (index 3).
+  await expect
+    .poll(() => seen.some((t) => t.includes('unitTests: 3: test complete')), { timeout: 40000 })
+    .toBe(true);
+
+  // All four cases announced: the three built-in URLs plus the
+  // pokeListObj-not-found case.
+  for (const sig of [
+    "unitTests: 0: testing 'mon=Pidgeot",
+    "unitTests: 1: testing 'mon=PidgEot",
+    "unitTests: 2: testing 'mon=Totodile",
+    'unitTests: 3: testing pokeListObj not found',
+  ]) {
+    expect(seen.some((t) => t.startsWith(sig))).toBe(true);
+  }
+});
+
+test('index.html updateSitemap builds sitemap XML into the feedback box (updateSitemap)', async ({ page }) => {
+  // Quirk (documented, not locked): updateSitemap is unreachable via URL -
+  // checkURI's "test" case requires a test key while the updateSitemap
+  // branch requires the whole URL to equal "sitemap" (contradictory), so
+  // the direct call below is the only way to exercise it. (Also, the
+  // searchStr links it builds are never written to the DOM.)
+  await loadLocal(page, '/');
+  await page.evaluate(() => updateSitemap());
+
+  const fb = page.locator('#feedbackBox');
+  await expect(fb).toContainText('<loc>https://pvpivs.com/?mon=Bulbasaur');
+  await expect(fb).toContainText('leagueRanks.html');
+});
+
+test('index.html gtag pushes js + config events to dataLayer (gtag)', async ({ page }) => {
+  await loadLocal(page, '/');
+
+  // Two gtag snippets load on the page; each pushes a "js" and a "config"
+  // event. Assert on event names only - timestamps and IDs vary per run.
+  const events = await page.evaluate(() =>
+    (window.dataLayer || [])
+      .filter((e) => e && (e[0] === 'js' || e[0] === 'config'))
+      .map((e) => e[0])
+  );
+  expect(events).toContain('js');
+  expect(events).toContain('config');
+});
