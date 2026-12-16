@@ -1238,4 +1238,3 @@ var pokeListObj = {
     "Terapagos_Stellar_SPECULATIVE": "1024,236,204,300,Terapagos_Terastal_SPECULATIVE,Terapagos_Normal_SPECULATIVE",
     "Pecharunt_SPECULATIVE": "1025,181,273,204"
 };
-
