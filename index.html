@@ -1047,9 +1047,11 @@
           var sta = row.cells[offset+2].innerHTML;
           var uniqueIVs = true;
           
-          /* Ensure we aren't duplicating IVs */
+          /* Ensure we aren't duplicating IVs - compare all three as numbers
+             (aIV/dIV/sIV hold strings from input values and doTheInsert,
+             so number===string never matched and the check was dead) */
           for (var i=0; i<aIV.length; i++) {
-            if ((atk/1 === aIV[i]) && (def/1 === dIV[i]) && (sta === sIV[i])) {
+            if ((atk/1 === aIV[i]/1) && (def/1 === dIV[i]/1) && (sta/1 === sIV[i]/1)) {
               /* Ensure that attack is not null, to allow 0/15/15 to overwrite default row */
               if (document.getElementById("aIV[0]").value !== '') {
                 uniqueIVs = false;

@@ -6,10 +6,10 @@
 //   collapsible()     - Advanced section open/close (button + URL auto-open)
 //
 // None of these outputs land in #outTable bytes at render time, so the
-// goldens cannot see them. Known quirk documented, NOT locked: addToCompare's
-// "already exists" branch is dead - its duplicate check compares a number
-// (atk/1) against strings (aIV[i]) with ===, which never matches, so
-// re-clicking a row adds it again instead of showing the feedback message.
+// goldens cannot see them. addToCompare's "already exists" branch was dead
+// until fix/e2e-issue-fixes (duplicate check compared a number against
+// strings with ===); the double-click test below now locks the feedback
+// message as desired behavior.
 // Probes: 2026-12-14.
 
 const { test, expect } = require('@playwright/test');
@@ -34,6 +34,33 @@ test('index.html clicking a ranked row adds its IVs as a user row (addToCompare)
   await expect(page.locator('[id="aIV[0]"]')).toHaveValue(atk);
   await expect(page.locator('[id="dIV[0]"]')).toHaveValue(def);
   await expect(page.locator('[id="sIV[0]"]')).toHaveValue(sta);
+});
+
+test('index.html re-clicking a ranked row shows the already-exists feedback instead of duplicating (addToCompare dedupe)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&r=10');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  const firstRow = page.locator('#outTable tr').nth(1);
+  const atk = await firstRow.locator('td').nth(3).innerText();
+  const def = await firstRow.locator('td').nth(4).innerText();
+  const sta = await firstRow.locator('td').nth(5).innerText();
+  await firstRow.locator('td').nth(3).click();
+
+  // First click inserts the IVs (replacing the blank default row).
+  await expect(page.locator('select.aIV')).toHaveCount(1);
+
+  // The insert does not change the ranked spreads, so the first data row
+  // still carries the same IVs - click it a second time.
+  const again = page.locator('#outTable tr').nth(1);
+  await expect(again.locator('td').nth(3)).toHaveText(atk);
+  await expect(again.locator('td').nth(4)).toHaveText(def);
+  await expect(again.locator('td').nth(5)).toHaveText(sta);
+  await again.locator('td').nth(3).click();
+
+  // addToCompare's duplicate check now matches (all three compared as
+  // numbers): no second input row, and the feedback reports the duplicate.
+  await expect(page.locator('select.aIV')).toHaveCount(1);
+  await expect(page.locator('#feedbackBox')).toContainText(atk+"/"+def+"/"+sta+" already exists in comparison IVs");
 });
 
 test('index.html clicking the CP header sorts rows by CP (sort listener in main)', async ({ page }) => {
