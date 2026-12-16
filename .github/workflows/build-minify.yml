@@ -97,10 +97,27 @@ jobs:
 
       - name: Deploy changed built files to gh-pages
         if: github.event_name == 'push'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           cd mirror-gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Deploy via SSH with a repo deploy key when one is configured. Public prod's
+          # gh-pages ruleset whitelists deploy keys, but the GITHUB_TOKEN identity
+          # (github-actions[bot]) cannot bypass branch protection by design, so the
+          # push must carry the deploy key. Where no deploy-key secret exists (private
+          # lab, whose gh-pages is open) fall back to the default token push.
+          if [ -n "$DEPLOY_SSH_KEY" ]; then
+            mkdir -p ~/.ssh
+            printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+            chmod 600 ~/.ssh/deploy_key
+            git remote set-url origin "git@github.com:${GITHUB_REPOSITORY}.git"
+            export GIT_SSH_COMMAND="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+            echo "deploy push: SSH via DEPLOY_SSH_KEY deploy key"
+          else
+            echo "deploy push: default GITHUB_TOKEN (no DEPLOY_SSH_KEY secret)"
+          fi
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             if [ -f "../dist-minified/$f" ]; then
