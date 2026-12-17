@@ -1115,7 +1115,7 @@
           } else if (["familyEvoLeague","league"].includes(settings[i])) { /* https://stackoverflow.com/a/47340778 */
             document.getElementById(settings[i]).selectedIndex = [...document.getElementById(settings[i]).options].findIndex (option => option.text === localStorage[settings[i]]);
             document.getElementById("familyEvoLeagueLbl").style.display = "inline-block"; /* Ensure we unhide family evo block as user prefers */
-          } else if (["limit","floor","minLvl","maxLvl"].includes(settings[i])) {
+          } else if (["limit","floor","minLvl","maxLvl","dec"].includes(settings[i])) {
             document.getElementById(settings[i]).value = localStorage[settings[i]];
           }
           console.log("Loaded user's preference for "+settings[i]+" as: "+localStorage[settings[i]]);
@@ -1133,7 +1133,7 @@
             /*console.log("Attempting to save settings["+i+"]:"+settings[i]);*/
             if (["familyEvoLeague","league"].includes(settings[i])) {
               localStorage[settings[i]] = document.getElementById(settings[i]).options[document.getElementById(settings[i]).selectedIndex].innerHTML;
-            } else if (["limit","floor","minLvl","maxLvl"].includes(settings[i])) {
+            } else if (["limit","floor","minLvl","maxLvl","dec"].includes(settings[i])) {
               localStorage[settings[i]] = document.getElementById(settings[i]).value;
             } else {
               localStorage[settings[i]] = document.getElementById(settings[i]).checked ? "true" : "false";
