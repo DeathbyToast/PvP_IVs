@@ -135,3 +135,19 @@ test('index.html Advanced auto-opens for non-default settings + button toggles (
     .toBe('none');
   await expect(page.locator('#advArrow')).toHaveClass('arrow down');
 });
+
+test('index.html Advanced stays closed for a default-settings URL (8-char settings literal)', async ({ page }) => {
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&r=10');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // No set param -> checkURI's default settings literal ("00000000", 8
+  // chars: one per settings[0..7] bit) matches the auto-open check's
+  // literal, so Advanced must NOT auto-open. A half-fix that changes one
+  // literal without the other (7 vs 8 chars) flips this to open.
+  // (#outTable visibility means checkURI + main() already ran.)
+  // This test locks the default/negative direction on purpose; the
+  // bits-set -> auto-opens direction is the test above (set=111110), and
+  // the per-bit render effects (including settings[6] bulk / settings[7]
+  // ivBox, which no other test sets) live in render-options.spec.js.
+  await expect(page.locator('#advCollapsible')).toBeHidden();
+});

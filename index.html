@@ -1239,7 +1239,10 @@
           URL = decodeURI(URL);
           /*console.log("checkURI: Read URL as: "+URL);*/
           var values = URL.split("&");
-          var settings = "0000000";
+          /* 8 chars: one per settings[0..7] bit (mlCP, cmp, cge, family,
+             dti, dust, bulk, ivBox) - matches the string main() builds and
+             the auto-open check below. Keep both literals in lockstep. */
+          var settings = "00000000";
           /*console.log("checkURI: Values array as: "+JSON.stringify(values));*/
           for (var i=0; i<values.length; i++)
           {
@@ -1352,7 +1355,7 @@
           console.log("checkURI: Calling main");
           /* Ensure we open Advanced if user URL has any Advanced settings enabled */
           if (
-            settings !== "0000000"
+            settings !== "00000000"
             || document.getElementById('minLvl').value > 1
             || document.getElementById('maxLvl').value !== "51"
             || document.getElementById('cmpLim').value !== "100"
