@@ -6,6 +6,10 @@ on:
     #Run at :39 9AM every day of every month
     - cron: '38 14 * * *'
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   Check-for-diffs-ads-txt:
     runs-on: ubuntu-latest
@@ -51,7 +55,7 @@ jobs:
           curl -sS https://config.playwire.com/dyn_ads/1025030/74482/ads.txt > ads.txt
 
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c
         with:
           # The GITHUB_TOKEN is automatically provided by GitHub
           token: ${{ secrets.GITHUB_TOKEN }}
