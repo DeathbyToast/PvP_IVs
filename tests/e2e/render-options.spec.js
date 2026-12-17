@@ -128,31 +128,6 @@ test('index.html Tyrogue 15/10/5 family table keeps only the attack evo (validTy
   await expect(family).not.toContainText('Hitmontop');
 });
 
-test('index.html ?test runs the built-in unit tests to completion (unitTests)', async ({ page }) => {
-  // unitTests fires on body onload for the ?test URL and reports through
-  // the console only, so the listener must attach before navigating.
-  const seen = [];
-  page.on('console', (msg) => seen.push(msg.text()));
-
-  await loadLocal(page, '/?test');
-
-  // The run ends with the emptied-pokeListObj case (index 3).
-  await expect
-    .poll(() => seen.some((t) => t.includes('unitTests: 3: test complete')), { timeout: 40000 })
-    .toBe(true);
-
-  // All four cases announced: the three built-in URLs plus the
-  // pokeListObj-not-found case.
-  for (const sig of [
-    "unitTests: 0: testing 'mon=Pidgeot",
-    "unitTests: 1: testing 'mon=PidgEot",
-    "unitTests: 2: testing 'mon=Totodile",
-    'unitTests: 3: testing pokeListObj not found',
-  ]) {
-    expect(seen.some((t) => t.startsWith(sig))).toBe(true);
-  }
-});
-
 test('index.html updateSitemap builds sitemap XML into the feedback box (updateSitemap)', async ({ page }) => {
   // Quirk (documented, not locked): updateSitemap is unreachable via URL -
   // checkURI's "test" case requires a test key while the updateSitemap

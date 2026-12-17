@@ -1185,39 +1185,7 @@
         if (perfTiming) {stopTiming(T0, "updateSitemap");}
       }
       
-      function unitTests(inputTestURLs) {
-        var testURLs, pokeListCopy;
-        if (!inputTestURLs) {
-          testURLs = ["mon=Pidgeot&r=10&cp=2500&f=0&min=1&max=51&set=000000&fel=1500&mA=140.3&mD=130.1&mHP=164","mon=PidgEot&r=10&cp=2500&f=0&min=1&max=51",
-          "mon=Totodile&r=20&cp=1500&f=0&min=1&max=50&set=111110&fel=1500&mA=98.3&mD=85.916664261&mHP=115&IVs=2_13_6-7_10_2-6_6_8"];
-        } else {testURLs = inputTestURLs;}
-        
-        for (var i=0; i<testURLs.length;i++) {
-          console.log("unitTests: "+i+": testing '"+testURLs[i]+"'");
-          try {
-            checkURI(testURLs[i]);
-          }
-          catch (err) {
-            console.log("unitTests: "+i+": test generated error:'"+err+"'");
-          }
-          console.log("unitTests: "+i+": test complete");
-        }
-        console.log("unitTests: "+i+": testing pokeListObj not found");
-        try {
-          pokeListCopy = pokeListObj;
-          console.log("unitTests: "+i+": pokeListObj before: "+JSON.stringify(pokeListObj));
-          pokeListObj = "";
-          console.log("unitTests: "+i+": pokeListObj after: "+JSON.stringify(pokeListObj));
-          main();
-        } catch (err) {
-          console.log("unitTests: "+i+": test generated error:'"+err+"'");
-        }
-        console.log("unitTests: "+i+": test complete");
-        pokeListObj = pokeListCopy;
-        return true;
-      }
-      
-      function  checkURI(URL, tests) {
+      function  checkURI(URL) {
         var T0;
         if (perfTiming) {T0 = performance.now();}
         
@@ -1316,7 +1284,7 @@
               case "t": /* Enable performance timing output in console for debugging */
                 perfTiming = values[i].split("=")[1];
                 break;
-              case "test": /* Enable test mode for website unit testing and sitemap generation */
+              case "test": /* Enable sitemap generation mode */
                 console.log("checkURI: Reached 'test' case in URL switch...");
                 if (URL === "sitemap") {
                   console.log("checkURI: Calling updateSitemap()");
@@ -1326,9 +1294,6 @@
                   if (perfTiming) {stopTiming(T0, "checkURI");}
                   return true;
                 }
-                console.log("checkURI: Calling unitTests("+tests+")");
-                unitTests(tests);
-                console.log("checkURI: Finished all tests, exiting");
                 if (perfTiming) {stopTiming(T0, "checkURI");}
                 return true;
               case "set":
