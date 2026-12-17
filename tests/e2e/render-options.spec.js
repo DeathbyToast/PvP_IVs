@@ -3,6 +3,9 @@
 // goldens compare (timing div, export textarea, dedicated tables, feedback
 // box, console, dataLayer), so no golden can see a break here - each
 // function needs its own behavioral test.
+// Exception: the bulk/ivBox settings-bit tests below cover outputs INSIDE
+// #outTable - no golden URL sets settings bits 6-7 (the goldens use
+// set=000000 / set=111110), so those bits need their own coverage (#24).
 // Known quirks documented in comments, deliberately NOT locked as behavior:
 //   - the checkURI timing line reads "NaNms" (T0 captured before
 //     perfTiming is set from the URL)
@@ -70,6 +73,34 @@ test('index.html dust setting adds the Stardust column (stardust)', async ({ pag
   // one-decimal "K" form (rank-1 row reads "50K", probed 2026-12-14).
   await expect(page.locator('#outTable th', { hasText: 'Dust' })).toHaveCount(1);
   await expect(page.locator('#outTable tr').nth(1).locator('td').nth(7)).toHaveText(/^\d+(\.\d+)?K?$/);
+});
+
+test('index.html bulk setting adds a Bulk Product column to ranked rows (settings[6])', async ({ page }) => {
+  // settings[6] = the "Show Bulk Product" bit - one of the last two string
+  // positions a 7-char settings literal would truncate (#24). No existing
+  // test or golden URL ever sets bits 6-7, so they get their own coverage.
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&r=10');
+  await expect(page.locator('#outTable')).toBeVisible();
+  const plainCells = await page.locator('#outTable tr').nth(1).locator('td').count();
+
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&r=10&set=00000010');
+  await expect(page.locator('#outTable')).toBeVisible();
+  const bulkCells = await page.locator('#outTable tr').nth(1).locator('td').count();
+
+  // bulk adds exactly one cell per ranked row (the Def*HP product; note
+  // outputUserRanks adds no column header for it - quirk, not locked here).
+  expect(bulkCells).toBe(plainCells + 1);
+});
+
+test('index.html ivBox setting reveals the IV input textbox (settings[7])', async ({ page }) => {
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&set=00000001');
+  await expect(page.locator('#outTable')).toBeVisible();
+
+  // settings[7] = the "Show IV Input Textbox" bit - the 8th and final
+  // position of the settings string. main() sees it checked and calls
+  // showIVinput(): #ivInput (hidden by default) becomes visible.
+  await expect(page.locator('#ivInput')).toBeVisible();
+  await expect(page.locator('#ivBox')).toBeChecked();
 });
 
 test('index.html trades setting renders the trade-improvement table (tradePcnts)', async ({ page }) => {
