@@ -116,6 +116,36 @@ test('index.html trades setting renders the trade-improvement table (tradePcnts)
   await expect(trades).toContainText('Lucky (IV');
 });
 
+test('index.html Bulk Product column does not corrupt the trade-improvement table (#51)', async ({ page }) => {
+  // Issue #51 repro (Virizion UL, cmp+dti+bulk, floor 1, min level 20):
+  // outputUserRanks scrapes the user row's LAST cell as the stat product
+  // for tradePcnts. With "Show Bulk Product" on, the Bulk cell is appended
+  // after Stat Prod, so tradePcnts received the ~28K bulk value instead of
+  // the ~4.2M stat product and every friendship tier read 100.000% with
+  // Higher Rank == Total (probed 2026-12-17). The fix picks the
+  // second-to-last cell when Bulk is checked, so the bulk ON/OFF trade
+  // tables must be identical.
+  const control = '/?mon=Virizion&cp=2500&f=1&min=20&set=01001000&IVs=10_12_12';
+  const repro = '/?mon=Virizion&cp=2500&f=1&min=20&set=01001010&IVs=10_12_12';
+
+  await loadLocal(page, control);
+  await expect(page.locator('#outTable')).toBeVisible();
+  const controlTrades = await page.locator('#tradeTable').innerText();
+
+  await loadLocal(page, repro);
+  await expect(page.locator('#outTable')).toBeVisible();
+  const bulkTrades = await page.locator('#tradeTable').innerText();
+
+  expect(bulkTrades).toEqual(controlTrades);
+
+  // Degeneracy guard: the pre-fix failure was every tier at 100.000%
+  // (Higher Rank == Total for every friendship row).
+  const chances = await page.locator('#tradeTable tr').evaluateAll(
+    (rows) => rows.slice(1).map((r) => r.cells[1].innerText));
+  expect(chances.length).toBeGreaterThan(0);
+  expect(chances.every((c) => c === '100.000%')).toBe(false);
+});
+
 test('index.html Tyrogue 15/10/5 family table keeps only the attack evo (validTyroEvo)', async ({ page }) => {
   await loadLocal(page, '/?mon=Tyrogue&cp=1500&set=00010000&IVs=15_10_5');
   await expect(page.locator('#outTable')).toBeVisible();

@@ -775,7 +775,10 @@
         var statProd = html.split('</td></tr><tr><td>')[0];
         if ((gmRhtml !== "") && (statProd !== null) && (aIV[aIV.length-1] && dIV[aIV.length-1] && sIV[aIV.length-1])) {
           statProd = statProd.split('</td><td>');
-          statProd = statProd[statProd.length-1];
+          /* "Show Bulk Product" appends its cell AFTER Stat Prod, so the
+             user row's Stat Prod cell is only last when Bulk is off; with
+             Bulk on it is second-to-last (#51). */
+          statProd = statProd[document.getElementById("bulk").checked ? statProd.length-2 : statProd.length-1];
           
           if (document.getElementById("dti").checked)  {
             trades = tradePcnts(ranks, keys, statProd, floor, aIV.length, aIV[aIV.length-1], dIV[aIV.length-1], sIV[aIV.length-1], false);
