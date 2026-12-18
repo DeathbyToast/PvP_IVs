@@ -69,7 +69,11 @@ function calculate(baseatk, basedef, basesta, floor, minLvl, maxLvl, invalid, le
     		  
     		  /* store as arrays to prevent hash collisions from dropping entires */
     		  /* Tie Breaking Order: 1)StatProd -> 2)AtkStat -> 3)HPval -> 4)finalCP -> 5)StaIV -> 6)ERROR */
-    		  var newIndex = statProd+"."+Math.round(100000*aSt);
+    		  /* The Attack portion of the key is zero-padded to 8 digits: the final sort
+    		     is numeric on the combined key, and an unpadded Attack decimal misorders
+    		     equal-stat-product ties when Attack crosses 100 (round(100000*aSt) flips
+    		     from 7 to 8 digits, so ".99..." outranked ".10..."). Issue #48. */
+    		  var newIndex = statProd+"."+String(Math.round(100000*aSt)).padStart(8,"0");
     		  if (!(newIndex in ranks)) {
     		    ranks[newIndex] = [{ "IVs": {"A":atk, "D":def, "S":sta, "star":Star}, "battle":{"A":aSt, "D":dSt, "S":sSt}, "L":level, "CP":cp}];
     		  } else {

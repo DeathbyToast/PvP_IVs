@@ -9,6 +9,11 @@
 // Provenance (all captured 2026-12-13, URLs verbatim from the page's own
 // built-in unitTests): PROVISIONAL (local renders, pending owner validation).
 // Do not regenerate goldens without owner sign-off.
+//
+// UPDATE 2026-12-17: Totodile golden re-cut WITH owner sign-off for the
+// tie-break fix (#48) - tied-stat-product row reordering only; the three
+// drifted traffic goldens were re-cut the same way. Pidgeot golden unchanged
+// (byte-identical post-fix). Sign-off + drift analysis: tiebreak-48-report.md.
 
 const { test, expect } = require('@playwright/test');
 const { loadLocal, loadGolden } = require('../fixtures/siteHarness');
