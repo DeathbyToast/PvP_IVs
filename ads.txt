@@ -3,7 +3,7 @@ playwire.com,1025030,DIRECT
 managerdomain=playwire.com
 ownerdomain=pvpivs.com
 
-# Playwire Ads.txt file v11.7
+# Playwire Ads.txt file v11.8
 contact=sales@playwire.com
 
 # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
@@ -35,6 +35,9 @@ risecodes.com, 63832beef8189a00015cb6d3, DIRECT
 appnexus.com,3663,DIRECT,f5ab79cb980f11d1
 appnexus.com,1908,DIRECT,f5ab79cb980f11d1
 appnexus.com,1356,DIRECT,f5ab79cb980f11d1
+
+#AdaptMX
+amxrtb.com, 272486333, DIRECT
 
 #Appnexus
 appnexus.com, 7140, DIRECT, f5ab79cb980f11d1
