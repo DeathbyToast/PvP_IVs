@@ -3,14 +3,11 @@
 //   calcCP() - three solve modes + the "enter any two" prompt + error mode
 //   gtag()   - dataLayer pushes (same contract as index.html)
 //
-// Dead code, documented not tested (no reachable trigger exists):
-//   calcInputLevel() - references DOM ids that do not exist on this page
-//                      (levelAttackIV/levelDefenseIV/levelStaminaIV/
-//                      combatPowerInput) and calls calculateLevel(), which
-//                      is defined nowhere in the repo; zero callers.
-//   stopTiming()     - perfTiming is hardcoded false on this page (no URL
-//                      param handling), every call site is guarded by it,
-//                      and there is no #timing_outputs div here.
+// Also exercised here:
+//   calcInputLevel() + calculateLevel() - the level-from-IVs+CP solve that
+//                      calcCP()'s level-search branch delegates to; also
+//                      unit-checked directly via page.evaluate() below.
+//   stopTiming()     - dev-only performance toggle (hard-coded false).
 //
 // Notes: jQuery loads from code.jquery.com (network; blockAds allows it).
 // fill() does NOT fire jQuery's change handler - text inputs need an
@@ -78,6 +75,36 @@ test('calculator.html IVs+CP solves level (calcCP level-search mode)', async ({ 
   await page.locator('#cp').dispatchEvent('change');
 
   await expect(page.locator('#outputBox')).toHaveText('Pidgeot Level: 25');
+});
+
+test('calculator.html calculateLevel() solves whole and half-step levels, ties low, and reports no-match (-1)', async ({ page }) => {
+  await loadLocal(page, '/calculator.html');
+  await page.waitForSelector('#pokeList');
+
+  const results = await page.evaluate(() => {
+    const monInfo = pokeListObj['Pidgeot'].split(',');
+    const atk = parseInt(monInfo[1], 10);
+    const def = parseInt(monInfo[2], 10);
+    const sta = parseInt(monInfo[3], 10);
+    /* CP at a level via the same formula calcCP() uses - known-good targets
+       without hardcoding the cpm table in the spec */
+    const cpAt = (lvl) => Math.max(10, Math.floor((atk + 15) * Math.sqrt(def + 10) * Math.sqrt(sta + 5) * cpm[Math.round((lvl - 1) * 2)] * cpm[Math.round((lvl - 1) * 2)] / 10));
+    const magikarp = pokeListObj['Magikarp'].split(',');
+    return {
+      whole: calculateLevel(atk, def, sta, 15, 10, 5, cpAt(25)),
+      half: calculateLevel(atk, def, sta, 15, 10, 5, cpAt(24.5)),
+      gap: calculateLevel(atk, def, sta, 15, 10, 5, cpAt(25) - 1),
+      tie: calculateLevel(parseInt(magikarp[1], 10), parseInt(magikarp[2], 10), parseInt(magikarp[3], 10), 0, 0, 0, 10),
+    };
+  });
+
+  expect(results.whole).toBe(25);
+  expect(results.half).toBe(24.5);
+  expect(results.gap).toBe(-1);
+  /* Magikarp 0/0/0: its low levels all clamp to CP 10 - the solve must
+     return the lowest matching level, like calcCP()'s original first-match
+     loop */
+  expect(results.tie).toBe(1);
 });
 
 test('calculator.html impossible CP reports the search failure (calcCP error mode)', async ({ page }) => {

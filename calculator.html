@@ -372,25 +372,10 @@
               $("#outputBox").text(`${pokemon} CP: ${computedCP}`);
             }
           } else if (cp/1>=10) {
-            /* TODO: Reverse formula to solve for level rather than brute force looping to find level*/
-            var foundCP = false;
-            for (var i=0; i<cpm.length; i++) {
-              var computedCP = Math.max(10, Math.floor((baseAtk + aIV/1) * Math.sqrt(baseDef + dIV/1) * Math.sqrt(baseSta + sIV/1) * cpm[i] * cpm[i] / 10));
-              if (computedCP == cp) {
-                var computedLevel = i/2 + 1;
-                $("#outputBox").text(`${pokemon} Level: ${computedLevel}`);
-                foundCP = true;
-                break;
-              } else if (computedCP/1 > cp/1) {
-                console.log("calcCP: Already overshot target CP("+cp+") with computedCP("+computedCP+"), exiting loop");
-                $("#outputBox").text("Unable to find correct level, please check your inputs and try again");
-                if (perfTiming) {stopTiming(T0, "calcCP");}
-                return;
-              }
-            }
-            if (foundCP == false) {
-              $("#outputBox").text("Unable to find correct level, please check your inputs and try again");
-            }
+            /* Solve level from IVs + CP: calcInputLevel() reads the page
+               inputs, binary-searches the cpm table via calculateLevel(),
+               and renders the result to #outputBox */
+            calcInputLevel();
           }
         } else {
           console.log("calcCP: Missing one or more required inputs for "+pokemon+": aIV: "+aIV+", dIV: "+dIV+", sIV: "+sIV+", level: "+level+", cp: "+cp);
@@ -400,34 +385,65 @@
         return;
       }
 
+      /* Solve level from IVs + CP: reads the page's Pokemon/IV/CP inputs,
+         binary-searches the cpm table via calculateLevel(), and renders the
+         result to #outputBox. calcCP() calls this when IVs + CP are entered
+         without a level. (The original sketch read ids that never existed on
+         this page - levelAttackIV/levelDefenseIV/levelStaminaIV/
+         combatPowerInput - and wrote into the #level select; finished
+         against the current inputs.) */
       function calcInputLevel() {
-        const aIV = parseInt(document.getElementById('levelAttackIV').value, 10);
-        const dIV = parseInt(document.getElementById('levelDefenseIV').value, 10);
-        const sIV = parseInt(document.getElementById('levelStaminaIV').value, 10);
-        const inputCP = parseInt(document.getElementById('combatPowerInput').value, 10);
         let pokemon = document.getElementById("pokeList")?.text?.label;
         if (!pokemon) pokemon = document.getElementById("pokeList")?.value;
-        let attack = 0;
-        let defense = 0;
-        let stamina = 0;
+        if (!(pokemon && pokeListObj[pokemon])) return;
 
-        if (pokemon && pokeListObj[pokemon]) {
-          const monInfo = pokeListObj[pokemon].split(',');
-          attack = parseInt(monInfo[1], 10);
-          defense = parseInt(monInfo[2], 10);
-          stamina = parseInt(monInfo[3], 10);
-          const levelElement = document.getElementById("level");
-          const level = calculateLevel(attack, defense, stamina, aIV, dIV, sIV, inputCP);
-          if (levelElement) {
-            if (level >= 1 && level <= 51) {
-              levelElement.textContent = `Pokemon: ${pokemon} CP: ${inputCP} Level:${level}`;
-            }
-            else {
-              levelElement.textContent = `Pokemon: ${pokemon} CP: ${inputCP} Could not find a matching level`;
-            }
+        const aIV = parseInt(document.getElementById('aIV').value, 10);
+        const dIV = parseInt(document.getElementById('dIV').value, 10);
+        const sIV = parseInt(document.getElementById('sIV').value, 10);
+        const inputCP = parseInt(document.getElementById('cp').value, 10);
+
+        const monInfo = pokeListObj[pokemon].split(',');
+        const attack = parseInt(monInfo[1], 10);
+        const defense = parseInt(monInfo[2], 10);
+        const stamina = parseInt(monInfo[3], 10);
+
+        const level = calculateLevel(attack, defense, stamina, aIV, dIV, sIV, inputCP);
+        if (level >= 1 && level <= 51) {
+          $("#outputBox").text(`${pokemon} Level: ${level}`);
+        } else {
+          $("#outputBox").text("Unable to find correct level, please check your inputs and try again");
+        }
+      }
+
+      /* Find the level (1-51, half steps) whose CP matches inputCP for the
+         given base stats + IVs: binary search over the cpm table (cpm[i] is
+         level i/2 + 1), same CP formula calcCP() uses. CP is non-decreasing
+         with level, so the search is sound; the max(10,...) floor can make
+         adjacent low levels tie, so a match walks down to the lowest matching
+         level - the first-match behavior calcCP()'s original loop had.
+         Returns the level, or -1 when no level matches. (This binary-search
+         design comes from the pre-rewrite calculator's includes/
+         calculateCP.js, since removed in the cleanup.) */
+      function calculateLevel(attack, defense, stamina, aIV, dIV, sIV, inputCP) {
+        const cpAt = function(i) {
+          return Math.max(10, Math.floor((attack + aIV) * Math.sqrt(defense + dIV) * Math.sqrt(stamina + sIV) * cpm[i] * cpm[i] / 10));
+        };
+        let left = 0;
+        let right = cpm.length;
+        while (left < right) {
+          const mid = Math.floor((left + right) / 2);
+          const midCP = cpAt(mid);
+          if (midCP === inputCP) {
+            let lowest = mid;
+            while (lowest > 0 && cpAt(lowest - 1) === inputCP) lowest--;
+            return lowest / 2 + 1;
+          } else if (midCP > inputCP) {
+            right = mid;
+          } else {
+            left = mid + 1;
           }
         }
-
+        return -1;
       }
 
       function stopTiming(startTime, functionName) {
