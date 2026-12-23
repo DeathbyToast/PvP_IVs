@@ -9,7 +9,7 @@
 // Known quirks documented in comments, deliberately NOT locked as behavior:
 //   - the checkURI timing line reads "NaNms" (T0 captured before
 //     perfTiming is set from the URL)
-//   - updateSitemap is unreachable via URL and discards its searchStr links
+//   - updateSitemap discards its searchStr links
 // Probes: 2026-12-14.
 
 const { test, expect } = require('@playwright/test');
@@ -159,17 +159,20 @@ test('index.html Tyrogue 15/10/5 family table keeps only the attack evo (validTy
 });
 
 test('index.html updateSitemap builds sitemap XML into the feedback box (updateSitemap)', async ({ page }) => {
-  // Quirk (documented, not locked): updateSitemap is unreachable via URL -
-  // checkURI's "test" case requires a test key while the updateSitemap
-  // branch requires the whole URL to equal "sitemap" (contradictory), so
-  // the direct call below is the only way to exercise it. (Also, the
-  // searchStr links it builds are never written to the DOM.)
-  await loadLocal(page, '/');
-  await page.evaluate(() => updateSitemap());
+  // Reachability (#20): ?test=sitemap is the sitemap trigger - checkURI's
+  // "test" case fires updateSitemap and returns before main(), so no ranked
+  // table renders and the XML lands in #feedbackBox for manual copy. The old
+  // whole-query check made this branch unreachable via URL.
+  await loadLocal(page, '/?test=sitemap');
 
-  const fb = page.locator('#feedbackBox');
-  await expect(fb).toContainText('<loc>https://pvpivs.com/?mon=Bulbasaur');
-  await expect(fb).toContainText('leagueRanks.html');
+  await page.waitForFunction(
+    () => document.getElementById('feedbackBox')?.textContent.length > 0);
+  const fbText = await page.locator('#feedbackBox').evaluate((el) => el.textContent);
+  expect(fbText).toContain('<loc>https://pvpivs.com/?mon=Bulbasaur');
+  expect(fbText).toContain('leagueRanks.html');
+
+  // The sitemap path returns before main(): no ranked table renders.
+  await expect(page.locator('#outTable')).toHaveCount(0);
 });
 
 test('index.html gtag pushes js + config events to dataLayer (gtag)', async ({ page }) => {

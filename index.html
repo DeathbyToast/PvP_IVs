@@ -1289,7 +1289,11 @@
                 break;
               case "test": /* Enable sitemap generation mode */
                 console.log("checkURI: Reached 'test' case in URL switch...");
-                if (URL === "sitemap") {
+                /* Trigger on the test key's value: ?test=sitemap. The old
+                   whole-query check (URL === "sitemap") could never be true
+                   here - this case only runs when a test key is present -
+                   so the sitemap branch was unreachable (#20). */
+                if (values[i].split("=")[1] === "sitemap") {
                   console.log("checkURI: Calling updateSitemap()");
                   updateSitemap();
                   console.log("checkURI: Updated sitemap output to console");
