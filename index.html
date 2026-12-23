@@ -1086,10 +1086,22 @@
           console.error("numOut: unsupported decimal place:"+JSON.stringify(decimals));
           return false;
         }
-        
-        var places = Math.pow(10,decimals);
-        var out = (Math.trunc(num*places)/places).toFixed(decimals);
-        return out;
+        decimals = Math.trunc(Number(decimals));
+        if (!Number.isFinite(num) || Math.abs(num) >= 1e21) return String(num);
+        // Truncate toward zero to `decimals` places, exactly (ADR-0003).
+        // Double |num| until it is a whole number, counting the doublings:
+        // each x2 only shifts the double's exponent, so no digit is lost,
+        // and the result is < 2^53, so BigInt() converts it exactly.
+        // (Only subnormal inputs loop more than a few hundred times.)
+        var v = Math.abs(num), k = 0;
+        while (!Number.isInteger(v)) { v *= 2; k++; }
+        // q = floor(|num| * 10^decimals) as one exact integer division —
+        // no float scaling, so the old body's 2^53 quantization wall
+        // (Math.trunc(num*10^decimals)/10^decimals) cannot occur.
+        var q = (BigInt(v) * 10n ** BigInt(decimals)) >> BigInt(k);
+        if (decimals === 0) return (num < 0 ? '-' : '') + q.toString();
+        var s = q.toString().padStart(decimals + 1, '0');
+        return (num < 0 ? '-' : '') + s.slice(0, -decimals) + '.' + s.slice(-decimals);
       }
       
       function saveCurrentSettings() {
