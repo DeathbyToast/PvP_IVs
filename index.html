@@ -1184,7 +1184,10 @@
             }
           }
         }
-        document.getElementById('feedbackBox').innerHTML = singleRankLinks + leagueRankLinks;
+        /* Include the searchStr links (per-mon/league searchStr URLs plus
+           their hreflang alternate blocks) - they were built above but
+           previously dropped from the output (#23). */
+        document.getElementById('feedbackBox').innerHTML = singleRankLinks + leagueRankLinks + searchStrLinks;
         if (perfTiming) {stopTiming(T0, "updateSitemap");}
       }
       
