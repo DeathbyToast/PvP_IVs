@@ -514,10 +514,40 @@
       buildSearchString(mon, newMon);
     }
     
+    /* Validate the Search Level window (issue #128). slMin/slMax come from the
+       selects or the URL params; a value that matches no option leaves the
+       select empty, and min > max is a nonsensical window. Either used to fall
+       through to the CP/HP collection loops and yield a degenerate string (no
+       CPs/HPs, "Infinity%" match rate). Mirrors the No-Evo(s)-selected bail
+       contract: static error text (user input is never echoed back), cleared
+       output, return false. */
+    function validSearchLevels() {
+      var minEl = document.getElementById('minSearchLvl');
+      var maxEl = document.getElementById('maxSearchLvl');
+      var slMin = minEl.value/1;
+      var slMax = maxEl.value/1;
+      if (minEl.value === "" || maxEl.value === "" || slMin > slMax) {
+        console.error("buildSearchString: Invalid Search Level range ("+minEl.value+"-"+maxEl.value+"), exiting...");
+        document.getElementById('errorBox').innerHTML = "<p>ERROR: Invalid Search Level range! Please set the Lowest-Highest Search Levels so the lowest is not above the highest, then try again.</p>";
+        document.getElementById('output').value = "";
+        document.getElementById('outputSummaryBox').innerHTML = "";
+        document.getElementById('overflowArea').innerHTML = "";
+        document.getElementById('feedbackBox').innerHTML = "";
+        return false;
+      }
+      return true;
+    }
+    
     function buildSearchString(mon, newMon) {
       
       var T0,i,j;
       if (perfTiming) {T0 = performance.now();}
+      
+      /* Bail on an invalid Search Level window before generating anything */
+      if (!validSearchLevels()) {
+        if (perfTiming) {stopTiming(T0, "buildSearchString");}
+        return false;
+      }
       
       var league = document.getElementById('league').value;
       var maxBattleLvl = document.getElementById('maxBattleLvl').value;
@@ -1114,7 +1144,10 @@
           }
           
           /* Generate CPs and HPs to search for up to CP cutoff */
-          for(k=slMin; k<slMax; k++) {
+          /* Inclusive of slMax (issue #128): the window is Lowest-Highest,
+             so the highest search level's CPs/HPs must be collected too.
+             falsePositiveRate() already counts slMin..slMax inclusive. */
+          for(k=slMin; k<=slMax; k++) {
             lookupLvl = (k-1)*2;
             var cp = Math.max(10, Math.floor((evoVals[0][1]/1 + atk/1) * Math.sqrt(evoVals[0][2]/1 + def/1) * Math.sqrt(evoVals[0][3]/1 + sta/1) * cpm[lookupLvl] * cpm[lookupLvl] / 10));
             /* mergedRanks.CP updated in getRanks() to be base mon CP at final evo's max level */
@@ -1461,7 +1494,9 @@
         var sta = customIVs[i][2];
         var atkBkt = -1, defBkt = -1, hpBkt = -1;
         
-        for (k=slMin; k<slMax; k++) {lookupLvl = (k-1)*2;
+        /* Inclusive of slMax (issue #128): equal min/max ranges (e.g. L1-L1)
+           previously collected nothing, producing a degenerate string. */
+        for (k=slMin; k<=slMax; k++) {lookupLvl = (k-1)*2;
           var cp = Math.max(10, Math.floor((baseAtk/1 + atk/1) * Math.sqrt(baseDef/1 + def/1) * Math.sqrt(baseSta/1 + sta/1) * cpm[lookupLvl] * cpm[lookupLvl] / 10));
           var finalEvoCP = Math.max(10, Math.floor((finalEvoAtk/1 + atk/1) * Math.sqrt(finalEvoDef/1 + def/1) * Math.sqrt(finalEvoSta/1 + sta/1) * cpm[lookupLvl] * cpm[lookupLvl] / 10));
           
