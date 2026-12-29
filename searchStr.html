@@ -1215,7 +1215,7 @@
         falsePositiveRate(evoVals[0][1]/1, evoVals[0][2]/1, evoVals[0][3]/1, slMin, slMax, targetIVs, cpHpPairs.slice(), aIV, dIV, sIV);
       }
       
-      if (origOut.length > 2000) { /* Check and split output length into <2000 char chunks at commas for iOS users */
+      if (origOut.length > 2000 && document.getElementById('splitOverflow').checked) { /* Check and split output length into <2000 char chunks at commas for iOS users */
         let excessOut = output.value.substring(0); /* ensure we don't mutilate actual output */
         let div = document.getElementById("overflowArea"); /* div where overflows are created */
         div.innerHTML = "<i style='font-size:0.6em'>&lt;2000 character strings for iOS Text Replacement compatibility:</i><br />";
@@ -1543,7 +1543,7 @@
       outputCPsHPsBuckets(cps.slice(), maxCP, hps.slice(), maxHP, aIV, dIV, sIV, output, dexNum);
       var origOut = output.value;
       
-      if (origOut.length > 2000) { /* Check and split output length into <2000 char chunks at commas for iOS users */
+      if (origOut.length > 2000 && document.getElementById('splitOverflow').checked) { /* Check and split output length into <2000 char chunks at commas for iOS users */
         let excessOut = output.value.substring(0); /* ensure we don't mutilate actual output */
         let div = document.getElementById("overflowArea"); /* div where overflows are created */
         div.innerHTML = "<i style='font-size:0.6em'>&lt;2000 character strings for iOS Text Replacement compatibility:</i><br />";
@@ -1818,7 +1818,7 @@
     function saveCurrentSettings() {
         var T0;
         if (perfTiming) {T0 = performance.now();}
-        setUserPreference("lang,floor,maxBattleLvl,minSearchLvl,maxSearchLvl,trash,excludeHundo,excludeXXL,excludeXXS,excludeXL,excludeXS,excludeTags,excludeZero,excludeFavs,allZero,customIVs,noBadEvos,fpRate");
+        setUserPreference("lang,floor,maxBattleLvl,minSearchLvl,maxSearchLvl,trash,excludeHundo,excludeXXL,excludeXXS,excludeXL,excludeXS,excludeTags,excludeZero,excludeFavs,allZero,customIVs,noBadEvos,fpRate,splitOverflow");
         if (perfTiming) {stopTiming(T0, "saveCurrentSettings");}
         main();
       }
@@ -1969,6 +1969,7 @@
     </select>
     </label><br />
     <label><input id="fpRate" type="checkbox" oninput="main()" checked>Show False Positive Rate</label><br />
+    <label><input id="splitOverflow" type="checkbox" oninput="main()">Split &gt;2000-char output into &lt;2000-char copy boxes for iOS Text Replacement</label><br />
     <label><input id="trash" type="checkbox" oninput="main()">Trash String</label><br />
     <div id="trashAdv" style="display: none;"><br /><b>Exclude from Trash String:</b><br />
       <label>IVs:&nbsp;&nbsp;<input id="excludeHundo" type="checkbox" checked oninput="main()"> 15-15-15</label>&nbsp;&nbsp;&nbsp;<label><input id="excludeZero" type="checkbox" checked oninput="main()"> 0-0-0</label><br />
