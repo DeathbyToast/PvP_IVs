@@ -81,7 +81,6 @@ inmobi.com, 6801ebe3b36d4afba25f67b2d0e9d9ed, DIRECT, 83e75a7ae333ca9d
 
 #JW
 connatix.com, 2389614458289077, DIRECT, 2af98acdee0e81ed
-video.unrulymedia.com, 687806135, RESELLER
 
 #Kargo
 kargo.com, 9147, DIRECT
