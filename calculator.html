@@ -372,25 +372,10 @@
               $("#outputBox").text(`${pokemon} CP: ${computedCP}`);
             }
           } else if (cp/1>=10) {
-            /* TODO: Reverse formula to solve for level rather than brute force looping to find level*/
-            var foundCP = false;
-            for (var i=0; i<cpm.length; i++) {
-              var computedCP = Math.max(10, Math.floor((baseAtk + aIV/1) * Math.sqrt(baseDef + dIV/1) * Math.sqrt(baseSta + sIV/1) * cpm[i] * cpm[i] / 10));
-              if (computedCP == cp) {
-                var computedLevel = i/2 + 1;
-                $("#outputBox").text(`${pokemon} Level: ${computedLevel}`);
-                foundCP = true;
-                break;
-              } else if (computedCP/1 > cp/1) {
-                console.log("calcCP: Already overshot target CP("+cp+") with computedCP("+computedCP+"), exiting loop");
-                $("#outputBox").text("Unable to find correct level, please check your inputs and try again");
-                if (perfTiming) {stopTiming(T0, "calcCP");}
-                return;
-              }
-            }
-            if (foundCP == false) {
-              $("#outputBox").text("Unable to find correct level, please check your inputs and try again");
-            }
+            /* Solve level from IVs + CP: calcInputLevel() reads the page
+               inputs, O(1) closed-form solves the cpm table via
+               calculateLevel(), and renders the result to #outputBox */
+            calcInputLevel();
           }
         } else {
           console.log("calcCP: Missing one or more required inputs for "+pokemon+": aIV: "+aIV+", dIV: "+dIV+", sIV: "+sIV+", level: "+level+", cp: "+cp);
@@ -400,34 +385,78 @@
         return;
       }
 
+      /* Solve level from IVs + CP: reads the page's Pokemon/IV/CP inputs,
+         O(1) closed-form solves the cpm table via calculateLevel(), and
+         renders the result to #outputBox. calcCP() calls this when IVs + CP
+         are entered without a level. (The original sketch read ids that
+         never existed on this page - levelAttackIV/levelDefenseIV/
+         levelStaminaIV/combatPowerInput - and wrote into the #level select;
+         finished against the current inputs.) */
       function calcInputLevel() {
-        const aIV = parseInt(document.getElementById('levelAttackIV').value, 10);
-        const dIV = parseInt(document.getElementById('levelDefenseIV').value, 10);
-        const sIV = parseInt(document.getElementById('levelStaminaIV').value, 10);
-        const inputCP = parseInt(document.getElementById('combatPowerInput').value, 10);
         let pokemon = document.getElementById("pokeList")?.text?.label;
         if (!pokemon) pokemon = document.getElementById("pokeList")?.value;
-        let attack = 0;
-        let defense = 0;
-        let stamina = 0;
+        if (!(pokemon && pokeListObj[pokemon])) return;
 
-        if (pokemon && pokeListObj[pokemon]) {
-          const monInfo = pokeListObj[pokemon].split(',');
-          attack = parseInt(monInfo[1], 10);
-          defense = parseInt(monInfo[2], 10);
-          stamina = parseInt(monInfo[3], 10);
-          const levelElement = document.getElementById("level");
-          const level = calculateLevel(attack, defense, stamina, aIV, dIV, sIV, inputCP);
-          if (levelElement) {
-            if (level >= 1 && level <= 51) {
-              levelElement.textContent = `Pokemon: ${pokemon} CP: ${inputCP} Level:${level}`;
-            }
-            else {
-              levelElement.textContent = `Pokemon: ${pokemon} CP: ${inputCP} Could not find a matching level`;
-            }
-          }
+        const aIV = parseInt(document.getElementById('aIV').value, 10);
+        const dIV = parseInt(document.getElementById('dIV').value, 10);
+        const sIV = parseInt(document.getElementById('sIV').value, 10);
+        const inputCP = parseInt(document.getElementById('cp').value, 10);
+
+        const monInfo = pokeListObj[pokemon].split(',');
+        const attack = parseInt(monInfo[1], 10);
+        const defense = parseInt(monInfo[2], 10);
+        const stamina = parseInt(monInfo[3], 10);
+
+        const level = calculateLevel(attack, defense, stamina, aIV, dIV, sIV, inputCP);
+        /* Display cap: show only levels <= 51 (UI decision); calculateLevel()
+           itself solves the full 1-55 half-step table range. */
+        if (level >= 1 && level <= 51) {
+          $("#outputBox").text(`${pokemon} Level: ${level}`);
+        } else {
+          $("#outputBox").text("Unable to find correct level, please check your inputs and try again");
         }
+      }
 
+      /* Algebraic, zero-search level solve. The CP formula depends on
+         q = cpm^2, and q (not cpm) is piecewise linear in level between
+         decade anchors 0.094/0.4225/0.5974/0.7317/0.7903 (L=1/10/20/30/40);
+         above 40 integer cpm is linear (0.7903 + 0.005*(L-40)) and
+         half-levels are q-interpolated between integer anchors, whose
+         cpm values are float32. Invert qLo = 10*inputCP/K through the
+         decade segment, then through the exact integer interval using
+         fround anchor q values, ceil to the half-level grid, and verify
+         with ONE exact table cpAt evaluation. No loops. */
+      function calculateLevel(attack, defense, stamina, aIV, dIV, sIV, inputCP) {
+        const cpAt = function(i) {
+          return Math.max(10, Math.floor((attack + aIV) * Math.sqrt(defense + dIV) * Math.sqrt(stamina + sIV) * cpm[i] * cpm[i] / 10));
+        };
+        if (!(inputCP >= 10)) return -1;
+        if (inputCP === 10) return cpAt(0) === 10 ? 1 : -1;
+        const K = (attack + aIV) * Math.sqrt(defense + dIV) * Math.sqrt(stamina + sIV);
+        if (!(K > 0)) return -1;
+        const qLo = 10 * inputCP / K;
+        const q1 = 0.094 * 0.094, q10 = 0.4225 * 0.4225, q20 = 0.5974 * 0.5974, q30 = 0.7317 * 0.7317, q40 = 0.7903 * 0.7903;
+        let Ldec;
+        if (qLo <= q10) Ldec = 1 + (qLo - q1) / ((q10 - q1) / 9);
+        else if (qLo <= q20) Ldec = 10 + (qLo - q10) / ((q20 - q10) / 10);
+        else if (qLo <= q30) Ldec = 20 + (qLo - q20) / ((q30 - q20) / 10);
+        else if (qLo <= q40) Ldec = 30 + (qLo - q30) / ((q40 - q30) / 10);
+        else Ldec = 40 + (Math.sqrt(qLo) - 0.7903) / 0.005;
+        let n = Math.floor(Ldec); if (n < 1) n = 1; if (n > 54) n = 54;
+        const qDec = function(L) {
+          if (L >= 40) { const c = 0.7903 + 0.005 * (L - 40); return c * c; }
+          if (L <= 10) return q1 + ((q10 - q1) / 9) * (L - 1);
+          if (L <= 20) return q10 + ((q20 - q10) / 10) * (L - 10);
+          if (L <= 30) return q20 + ((q30 - q20) / 10) * (L - 20);
+          return q30 + ((q40 - q30) / 10) * (L - 30);
+        };
+        const qAnchor = function(L) { const c = Math.fround(Math.sqrt(qDec(L))); return c * c; };
+        const qn = qAnchor(n), qn1 = qAnchor(n + 1);
+        const Lraw = n + (qLo - qn) / (qn1 - qn);
+        let idx = Math.ceil(2 * Lraw) - 2;
+        if (idx < 0) idx = 0;
+        if (idx > 108) return -1;
+        return cpAt(idx) === inputCP ? idx / 2 + 1 : -1;
       }
 
       function stopTiming(startTime, functionName) {

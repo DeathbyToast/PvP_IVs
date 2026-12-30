@@ -252,6 +252,65 @@ test('searchStr.html slMin/slMax/m URL params round-trip through the build', asy
   await expect.poll(async () => (await out.inputValue()).endsWith('&!0*&!1*&!2*,4*')).toBe(true);
 });
 
+// Inclusive Search Level ranges (issue #128): the CP/HP collection loops now
+// include slMax (k<=slMax), so a window's highest level is searched and
+// equal min/max ranges (L1-L1) generate real strings instead of a degenerate
+// exclusion-only string with an "Infinity%" match rate. Invalid ranges
+// (empty select value or min > max) bail with a static error instead.
+// Builds on the approach from community PR #152 (its level-range validation;
+// the inclusive-max loop change its diff was missing, per the 2026-12-16 vet).
+
+test('searchStr.html equal L1-L1 range generates a real string (#128 golden)', async ({ page }) => {
+  // The issue's own URL (?mon=Clodsire&cp=1500&r=1_f_f&slMax=1, i.e. the
+  // L1-L1 window): pre-fix the exclusive loops collected nothing and the
+  // page rendered the degenerate "194&poison&!0*&!1*&!2*&!3*" with an
+  // Infinity% match rate. The fix collects the window's single level, so
+  // the string carries real CP/HP tokens (cp10/hp14 = the base mon's CP/HP
+  // at the lowest search level) and a finite match rate. Head-locked rather
+  // than full-value: the hundo exclusion from the stacked fix appends at the
+  // tail once both changes are in not-minified.
+  await loadLocal(page, '/searchStr.html?mon=Clodsire&cp=1500&r=1_f_f&slMax=1');
+  await expect(page).toHaveTitle('PvP IVs - Clodsire Great League Search String');
+  const summary = page.locator('#outputSummaryBox');
+  await expect(summary)
+    .toContainText('String finds Level 1-1 Wooper_Paldean as Top 1 Clodsire for Great League');
+  await expect(summary).not.toContainText('Infinity');
+  const out = page.locator('#output');
+  await expect(out).toHaveValue(/^194&poison&!1\*,0attack&!1\*,3defense&!1\*,3hp&!1\*,cp10/);
+  const value = await out.inputValue();
+  expect(value).toContain('hp14');
+  expect(value).not.toContain('Infinity');
+});
+
+test('searchStr.html invalid Search Level range shows a static error (#128)', async ({ page }) => {
+  // slMin=5 > slMax=3: pre-fix the exclusive loops ran zero times and the
+  // page rendered a garbage "Level 5-3" string with an Infinity% match rate.
+  // The validation bails before generation: static error text (user input is
+  // never echoed), empty output and summary. The title never changes on this
+  // path (the build bails before updateURI), so errorBox is the done signal.
+  await loadLocal(page, '/searchStr.html?mon=Venusaur&cp=1500&slMin=5&slMax=3');
+  await expect(page.locator('#errorBox')).toContainText('ERROR: Invalid Search Level range');
+  await expect(page.locator('#output')).toHaveValue('');
+  await expect(page.locator('#outputSummaryBox')).toHaveText('');
+});
+
+test('searchStr.html normal range now includes the highest search level (#128)', async ({ page }) => {
+  // Bulbasaur GL, window 20-25: pre-fix the CP group ended at cp761 and the
+  // HP group at hp84-93 (levels 20-24 only); with the inclusive loops the
+  // level-25 tokens cp793/hp84-95 join the string. These exact tokens are
+  // drift-sensitive by design - they come from the CPM/stat tables - so a
+  // change here means the generation tables moved and needs review.
+  await loadLocal(page, '/searchStr.html?mon=Bulbasaur&cp=1500&slMin=20&slMax=25');
+  await expect(page).toHaveTitle('PvP IVs - Bulbasaur Great League Search String');
+  await expect(page.locator('#outputSummaryBox'))
+    .toContainText('String finds Level 20-25 Bulbasaur as Top 10 Bulbasaur for Great League up to PvP Level 51.');
+  const out = page.locator('#output');
+  await expect(out).toHaveValue(/^1&!3\*,3-4attack&!3\*,3-4defense&!3\*,3-4hp&!3\*,cp\d/);
+  const value = await out.inputValue();
+  expect(value).toContain('cp793');
+  expect(value).toContain('hp84-95');
+});
+
 test('searchStr.html r= param maps slot j to evoCB[j+1] and sums multi-evo ranks', async ({ page }) => {
   // Pidgeot family sorts to [Pidgey, Pidgeotto, Pidgeot, Mega_Pidgeot].
   // r=f_f_10_f checks slot j=2 -> evoCB[3] (Mega_Pidgeot, GL limit 10);
@@ -272,4 +331,76 @@ test('searchStr.html r= param maps slot j to evoCB[j+1] and sums multi-evo ranks
   expect(page.url()).toBe('https://pvpivs.com/searchStr.html?mon=Pidgeot&cp=1500&r=f_10_10_f_f');
   // Base dex first (Pidgey 16).
   await expect(page.locator('#output')).toHaveValue(/^16&!/);
+});
+
+test('index.html generated trash link carries trash=111000000 and no dead set= param', async ({ page }) => {
+  // outputUserRanks() emits one "Generate ... to Trash below Rank <rIV[i]>"
+  // link per rIV entry when !filterMod; each must land searchStr.html in
+  // trash mode, not NORMAL mode. The old href ended in &set=10100, which
+  // searchStr.html has no checkURI case for (set= is index.html's own
+  // param), so the link text promised trash but the page loaded normally.
+  // IVs are required to reach the links at all: outputUserRanks() only
+  // builds searchLink when the last user IV row is complete
+  // (aIV/dIV/sIV all truthy, index.html:776), and the default row's
+  // attack select is blank - without IVs the render has zero trash links.
+  // rIV holds the GLOBAL rank of each user IV row (getMonRank, not
+  // 1..limit): 0_14_11 is Venusaur Great rank 1 and 1_10_13 is rank 10
+  // (tests/goldens/index-venusaur-great-r10-h6c57fb9a.html), so two
+  // user rows produce two trash links.
+  await loadLocal(page, '/?mon=Venusaur&cp=1500&r=10&IVs=0_14_11-1_10_13');
+  await expect(page.locator('#outTable')).toBeVisible();
+  await expect(page).toHaveTitle(/^Venusaur /);
+
+  const trashLinks = page
+    .locator('a')
+    .filter({ hasText: /^Generate Venusaur Search String to Trash below Rank \d+$/ });
+  await expect(trashLinks.first()).toBeVisible();
+  await expect(trashLinks).toHaveCount(2); // one per user IV row
+
+  // Every generated trash link is in the fixed form: trash=111000000
+  // (the page's manual trash default) and no dead set= param.
+  const hrefs = await trashLinks.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+  expect(hrefs.length).toBeGreaterThan(0);
+  for (const href of hrefs) {
+    expect(href).toMatch(/^https:\/\/pvpivs\.com\/searchStr\.html\?mon=Venusaur&cp=1500&r=\d+&trash=111000000$/);
+  }
+
+  const rank10 = page
+    .locator('a')
+    .filter({ hasText: 'Generate Venusaur Search String to Trash below Rank 10' });
+  await expect(rank10).toHaveCount(1);
+  await expect(rank10).toHaveAttribute(
+    'href',
+    'https://pvpivs.com/searchStr.html?mon=Venusaur&cp=1500&r=10&trash=111000000',
+  );
+});
+
+test('searchStr.html loads the generated trash form in trash mode', async ({ page }) => {
+  // The receiving side of the index.html trash link: trash=111000000
+  // (trash on, excludeHundo + excludeZero on, the rest off) must build
+  // exactly the manual-toggle trash string from the test above.
+  await loadLocal(page, '/searchStr.html?mon=Venusaur&cp=1500&r=10&trash=111000000');
+
+  await expect(page).toHaveTitle(GL_TITLE);
+
+  expect(await page.locator('#trash').isChecked()).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('trashAdv')).display)).toBe('block');
+
+  // Appraisal flipped, hundo + zero exclusions appended (111000000).
+  const out = page.locator('#output');
+  await expect(out).toHaveValue(/^1&!1\*,2-4attack,0-1defense,0-1hp,cp\d/);
+  await expect.poll(async () => (await out.inputValue()).endsWith('&!4*&1-4attack,1-4defense,1-4hp')).toBe(true);
+
+  await expect(page.locator('#outputSummaryBox'))
+    .toContainText('String trashes Level 1-30 Bulbasaur except perfect IV (15/15/15) and zero IV (0/0/0)');
+
+  // Round-trip: 111000000 is the canonical default, so updateURI omits
+  // &trash; the generated link's r=10 is a single slot, which checkURI
+  // maps to evoCB[1] (Ivysaur, GL limit 10) while buildSearchString
+  // auto-checks the selected mon's slot evoCB[2] (Venusaur, default GL
+  // limit 10) - encodeSettings therefore re-serializes r= as
+  // 10_10_f_f_f_f (6 slots, as in the no-r Venusaur build).
+  expect(page.url()).not.toContain('&trash=');
+  expect(page.url()).not.toContain('set=');
+  expect(page.url()).toBe('https://pvpivs.com/searchStr.html?mon=Venusaur&cp=1500&r=10_10_f_f_f_f');
 });

@@ -588,3 +588,15 @@ url	league	mon	kind	status	golden	reasons
 /?mon=Mega_Mewtwo_X&r=10&cp=ML&IVs=9_15_8	master	Mega_Mewtwo_X	table	test	index-mega_mewtwo_x-master-r10.html	master-unique
 /?mon=Mega_Mewtwo_Y&r=10&cp=ML&IVs=15_8_9	master	Mega_Mewtwo_Y	table	test	index-mega_mewtwo_y-master-r10.html	master-unique
 /?mon=Mega_Starmie&r=10&cp=ML&IVs=12_13_14	master	Mega_Starmie	table	test	index-mega_starmie-master-r10.html	master-unique
+/?mon=Palafin_Hero&cp=ML	master	Palafin_Hero	table	test	index-palafin_hero-master-r10.html	mon-coverage
+/?mon=Great_Tusk&cp=ML	master	Great_Tusk	table	test	index-great_tusk-master-r10.html	mon-coverage
+/?mon=Iron_Hands&cp=ML	master	Iron_Hands	table	test	index-iron_hands-master-r10.html	mon-coverage
+/?mon=Roaring_Moon&cp=ML	master	Roaring_Moon	table	test	index-roaring_moon-master-r10.html	mon-coverage
+/?mon=Okidogi&cp=ML	master	Okidogi	table	test	index-okidogi-master-r10.html	mon-coverage
+/?mon=Munkidori&cp=ML	master	Munkidori	table	test	index-munkidori-master-r10.html	mon-coverage
+/?mon=Fezandipiti&cp=ML	master	Fezandipiti	table	test	index-fezandipiti-master-r10.html	mon-coverage
+/?mon=Ogerpon&cp=ML	master	Ogerpon	table	test	index-ogerpon-master-r10.html	mon-coverage
+/?mon=Gouging_Fire&cp=ML	master	Gouging_Fire	table	test	index-gouging_fire-master-r10.html	mon-coverage
+/?mon=Iron_Boulder&cp=ML	master	Iron_Boulder	table	test	index-iron_boulder-master-r10.html	mon-coverage
+/?mon=Iron_Crown&cp=ML	master	Iron_Crown	table	test	index-iron_crown-master-r10.html	mon-coverage
+/?mon=Pecharunt&cp=ML	master	Pecharunt	table	test	index-pecharunt-master-r10.html	mon-coverage
